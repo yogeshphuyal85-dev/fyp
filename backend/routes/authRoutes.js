@@ -2,7 +2,9 @@
 const express = require('express');
 const { body } = require('express-validator');
 const { rateLimit } = require('express-rate-limit');
-const { register,login } = require('../controllers/authController');
+const { register,login,getMe, logout } = require('../controllers/authController');
+const authenticate = require('../middleware/authMiddleware');
+const authorize = require('../middleware/roleMiddleware');
 
 const router = express.Router();
 
@@ -86,6 +88,39 @@ router.post(
             .withMessage('Invalid password length')
     ],
     login
+);
+
+
+// Authenticated user profile
+router.get('/me', authenticate, getMe);
+
+// Logout
+router.post('/logout', logout);
+
+// Public user access test
+router.get(
+    '/user-test',
+    authenticate,
+    authorize('user'),
+    (req, res) => {
+        res.json({
+            success: true,
+            message: 'Public user access granted'
+        });
+    }
+);
+
+// Administrator access test
+router.get(
+    '/admin-test',
+    authenticate,
+    authorize('admin'),
+    (req, res) => {
+        res.json({
+            success: true,
+            message: 'Administrator access granted'
+        });
+    }
 );
 
 
