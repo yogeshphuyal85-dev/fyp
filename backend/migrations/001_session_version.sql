@@ -1,0 +1,2 @@
+-- Run once in wildlife. Existing rows receive version zero.
+ALTER TABLE users ADD COLUMN session_version BIGINT UNSIGNED NOT NULL DEFAULT 0;

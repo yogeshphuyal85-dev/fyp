@@ -1,111 +1,158 @@
-:root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+@import 'tailwindcss';
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-600.css';
+@import '@fontsource/poppins/latin-600.css';
+@import '@fontsource/noto-sans-devanagari/devanagari-400.css';
+@import '@fontsource/noto-sans-devanagari/devanagari-600.css';
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
+@theme {
+  --color-forest: #163d2c;
+  --color-leaf: #438a59;
+  --color-gold: #e9b65b;
+}
+@layer base {
+  body {
+    background: #f5f7f2;
+    color: #18251f;
+    font:
+      0.94rem/1.6 Inter,
+      'Noto Sans Devanagari',
+      system-ui,
+      sans-serif;
+  }
+  main {
+    width: min(1100px, 92%);
+    margin: clamp(1.4rem, 6vh, 5rem) auto;
+    overflow-wrap: anywhere;
+  }
+  h1,
+  h2,
+  h3,
+  .brand {
+    font-family: Poppins, 'Noto Sans Devanagari', system-ui, sans-serif;
+    font-weight: 600;
+    line-height: 1.28;
+  }
+  h1 {
+    font-size: clamp(1.75rem, 3vw, 2.4rem);
+    color: var(--color-forest);
+  }
+  h2 {
+    font-size: 1.45rem;
+  }
+  h3 {
+    font-size: 1.05rem;
+  }
+  p {
+    color: #53665b;
+  }
+  a,
+  button,
+  select {
+    color: #205838;
+    cursor: pointer;
+    font-weight: 600;
+  }
+  a:hover,
+  nav .active {
+    text-decoration: underline;
+    text-underline-offset: 5px;
+  }
+  :focus-visible {
+    outline: 3px solid #438a59;
+    outline-offset: 3px;
+  }
+  button:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
+  label {
+    display: block;
+    font-weight: 600;
+    font-size: 0.875rem;
+  }
+  input {
+    background: white;
+    display: block;
+    width: 100%;
+    margin-top: 0.35rem;
+    border: 1px solid #95aa9e;
+    border-radius: 10px;
+    padding: 0.7rem 0.9rem;
+    font:
+      400 1rem/1.5 Inter,
+      'Noto Sans Devanagari',
+      sans-serif;
+  }
+  [aria-invalid='true'] {
+    border-color: #dc2626;
+  }
+  [role='alert'] {
+    color: #b91c1c;
+    font-size: 0.875rem;
+    margin-top: 0.35rem;
+  }
+  [role='status'] {
+    color: #22663a;
+    font-weight: 600;
   }
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
+.brand {
+  font-size: clamp(0.94rem, 3.8vw, 1.25rem);
+  letter-spacing: -0.035em;
+  color: var(--color-forest);
 }
-
-body {
-  margin: 0;
+nav {
+  font-size: 0.875rem;
 }
-
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+.card {
+  background: white;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow:
+    0 10px 42px #163d2c0d,
+    0 1px 4px #163d2c0d;
 }
-
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+.auth {
+  max-width: 1030px;
 }
-
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
+.landscape {
+  background: center/cover url('./assets/forest.svg');
+  min-height: clamp(540px, 68vh, 760px);
 }
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
+.landscape h2 {
+  max-width: 9em;
+  text-shadow: 0 2px 6px #11392e;
 }
-p {
-  margin: 0;
-}
-
-code,
-.counter {
-  font-family: var(--mono);
+.primary {
   display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+  gap: 0.7rem;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-forest);
+  color: white;
+  padding: 0.85rem 1.5rem;
+  border-radius: 11px;
+  min-height: 52px;
 }
-
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+.primary:hover {
+  background: #245c40;
+  text-decoration: none;
+}
+.primary svg {
+  color: var(--color-gold);
+}
+@media (width < 48rem) {
+  .landscape {
+    min-height: 165px;
+    background-position: 50% 68%;
+    box-shadow: inset 0 -95px 70px -45px #11392e;
+  }
+  .landscape h2 {
+    max-width: none;
+    font-size: 1.25rem;
+  }
+  main {
+    max-width: 540px;
+  }
 }

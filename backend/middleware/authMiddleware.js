@@ -1,67 +1,26 @@
+const jwt = require('jsonwebtoken')
+const { secret } = require('../config/auth')
+const db = require('../config/db')
 
-const jwt = require('jsonwebtoken');
-const db = require('../config/db');
+module.exports = async function authenticate(req, res, next) {
+  const invalid = () => res.status(401).json({ success: false, message: 'Authentication required' })
+  let claims
+  try {
+    claims = jwt.verify(req.cookies.token, secret, { algorithms: ['HS256'] })
+  } catch {
+    return invalid()
+  }
+  if (!claims.exp || !Number.isInteger(claims.user_id) || !Number.isInteger(claims.version))
+    return invalid()
 
-const authenticate = async (req, res, next) => {
-    const token = req.cookies.token;
-
-    if (!token) {
-        return res.status(401).json({
-            success: false,
-            message: 'Authentication required'
-        });
-    }
-
-    let decoded;
-
-    try {
-        decoded = jwt.verify(
-            token,
-            process.env.JWT_SECRET,
-            { algorithms: ['HS256'] }
-        );
-    } catch (error) {
-        return res.status(401).json({
-            success: false,
-            message: 'Invalid or expired token'
-        });
-    }
-
-    try {
-        const [users] = await db.execute(
-            `SELECT user_id, full_name, email,
-                    role, language, status
-             FROM users
-             WHERE user_id = ?`,
-            [decoded.user_id]
-        );
-
-        if (users.length === 0) {
-            return res.status(401).json({
-                success: false,
-                message: 'User not found'
-            });
-        }
-
-        if (users[0].status !== 'active') {
-            return res.status(403).json({
-                success: false,
-                message: 'Your account has been suspended'
-            });
-        }
-
-        req.user = users[0];
-
-        next();
-
-    } catch (error) {
-        console.error('Authentication error:', error.code);
-
-        return res.status(500).json({
-            success: false,
-            message: 'Internal server error'
-        });
-    }
-};
-
-module.exports = authenticate;
+  const [[user]] = await db.execute(
+    'SELECT user_id, full_name, email, role, language, status FROM users WHERE user_id = ? AND session_version = ?',
+    [claims.user_id, claims.version],
+  )
+  if (!user) return invalid()
+  if (user.status !== 'active')
+    return res.status(403).json({ success: false, code: 'SUSPENDED', message: 'Account suspended' })
+  req.user = user
+  req.version = claims.version
+  next()
+}

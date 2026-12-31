@@ -7,15 +7,24 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "playwright test"
   },
   "dependencies": {
+    "@fontsource/inter": "^6.0.2",
+    "@fontsource/noto-sans-devanagari": "^6.0.1",
+    "@fontsource/poppins": "^6.0.0",
+    "@tailwindcss/vite": "^4.3.5",
     "axios": "^1.23.0",
+    "lucide-react": "^1.98.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.8"
+    "react-router-dom": "^7.18.8",
+    "tailwindcss": "^4.3.5",
+    "validator": "^13.15.35"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",

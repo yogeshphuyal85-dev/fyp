@@ -1,193 +1,111 @@
-const jwt = require('jsonwebtoken');
-const bcrypt = require('bcrypt');
-const db = require('../config/db');
-const { validationResult } = require('express-validator');
+const bcrypt = require('bcrypt')
+const jwt = require('jsonwebtoken')
+const db = require('../config/db')
+const { secret, ttl, cookie } = require('../config/auth')
 
-const register = async (req, res) => {
-    console.log('Received fields:', Object.keys(req.body || {}));
-    try {
-        // Validate input
-        const errors = validationResult(req);
+exports.register = async (req, res) => {
+  const { full_name, email, password, language = 'en' } = req.body
+  const [[existing]] = await db.execute('SELECT user_id FROM users WHERE email = ?', [email])
+  if (existing)
+    return res.status(409).json({ success: false, message: 'Email is already registered' })
+  // The unique index also handles simultaneous registrations.
+  const [result] = await db.execute(
+    'INSERT INTO users (full_name,email,password_hash,role,language,status) VALUES (?,?,?,?,?,?)',
+    [full_name, email, await bcrypt.hash(password, 12), 'user', language, 'active'],
+  )
+  res
+    .status(201)
+    .json({
+      success: true,
+      message: 'Registration successful',
+      user: { user_id: result.insertId, full_name, email, role: 'user', language },
+    })
+}
 
-        if (!errors.isEmpty()) {
-            return res.status(400).json({
-                success: false,
-                errors: errors.array({ onlyFirstError: true })
-                    .map(({ path, msg }) => ({ path, msg }))
-            });
-        }
+exports.login = async (req, res) => {
+  const { email, password } = req.body
+  const [[row]] = await db.execute(
+    'SELECT user_id,full_name,email,role,status,language,password_hash,session_version FROM users WHERE email=?',
+    [email],
+  )
+  if (!row || !(await bcrypt.compare(password, row.password_hash)))
+    return res.status(401).json({ success: false, message: 'Invalid email or password' })
+  if (row.status !== 'active')
+    return res.status(403).json({ success: false, code: 'SUSPENDED', message: 'Account suspended' })
 
-        const { full_name, email, password } = req.body;
+  const { password_hash, session_version, ...user } = row
+  const token = jwt.sign(
+    { user_id: user.user_id, role: user.role, version: session_version },
+    secret,
+    { algorithm: 'HS256', expiresIn: ttl },
+  )
+  res.cookie('token', token, { ...cookie, expires: new Date(jwt.decode(token).exp * 1000) })
+  res.json({ success: true, message: 'Login successful', user })
+}
 
-        // Check whether email already exists
-        const [existingUsers] = await db.execute(
-            'SELECT user_id FROM users WHERE email = ?',
-            [email]
-        );
+exports.getMe = (req, res) => res.json({ success: true, user: req.user })
 
-        if (existingUsers.length > 0) {
-            return res.status(409).json({
-                success: false,
-                message: 'Email is already registered'
-            });
-        }
+async function verifyPassword(req) {
+  if (!req.body.current_password) return false
+  const [[row]] = await db.execute(
+    'SELECT password_hash FROM users WHERE user_id=? AND session_version=?',
+    [req.user.user_id, req.version],
+  )
+  return row && bcrypt.compare(req.body.current_password, row.password_hash)
+}
+const incorrect = (res) =>
+  res.status(400).json({
+    success: false,
+    code: 'CURRENT_PASSWORD',
+    message: 'Enter the correct current password',
+  })
 
-        // Hash the password
-        const passwordHash = await bcrypt.hash(password, 12);
+// A concurrent logout or password reset must invalidate pending writes too.
+async function update(req, res, assignment, params) {
+  const [result] = await db.execute(
+    'UPDATE users SET ' + assignment + " WHERE user_id=? AND session_version=? AND status='active'",
+    [...params, req.user.user_id, req.version],
+  )
+  if (result.affectedRows) return true
+  res.status(401).json({ success: false, message: 'Sign in again' })
+  return false
+}
 
-        // Save the new user
-        const [result] = await db.execute(
-            `INSERT INTO users
-            (full_name, email, password_hash, role, language, status)
-            VALUES (?, ?, ?, ?, ?, ?)`,
-            [full_name, email, passwordHash, 'user', 'en', 'active']
-        );
+exports.profile = async (req, res) => {
+  const { full_name, email } = req.body
+  const changesEmail = email !== undefined && email !== req.user.email
+  if (changesEmail && !(await verifyPassword(req))) return incorrect(res)
+  const saved = changesEmail
+    ? await update(req, res, 'full_name=?, email=?', [full_name, email])
+    : await update(req, res, 'full_name=?', [full_name])
+  if (saved)
+    res.json({ success: true, user: { ...req.user, full_name, email: email ?? req.user.email } })
+}
 
-        return res.status(201).json({
-            success: true,
-            message: 'Registration successful',
-            user: {
-                user_id: result.insertId,
-                full_name,
-                email,
-                role: 'user'
-            }
-        });
+exports.language = async (req, res) => {
+  const { language } = req.body
+  if (await update(req, res, 'language=?', [language]))
+    res.json({ success: true, user: { ...req.user, language } })
+}
 
-    } catch (error) {
-        if (error.code === 'ER_DUP_ENTRY') {
-            return res.status(409).json({
-                success: false,
-                message: 'Email is already registered'
-            });
-        }
+function signedOut(res, message) {
+  res.clearCookie('token', cookie)
+  res.json({ success: true, message })
+}
 
-        console.error('Registration error:', error.code);
+exports.changePassword = async (req, res) => {
+  const { current_password, new_password } = req.body
+  if (!(await verifyPassword(req))) return incorrect(res)
+  if (current_password === new_password)
+    return res
+      .status(400)
+      .json({ success: false, code: 'REUSED', message: 'Choose a different password' })
+  const hash = await bcrypt.hash(new_password, 12)
+  if (await update(req, res, 'password_hash=?, session_version=session_version+1', [hash]))
+    signedOut(res, 'Password changed. Sign in again.')
+}
 
-        return res.status(500).json({
-            success: false,
-            message: 'Internal server error'
-        });
-    }
-};
-
-const login = async (req, res) => {
-    try {
-        const errors = validationResult(req);
-
-        if (!errors.isEmpty()) {
-            return res.status(400).json({
-                success: false,
-                errors: errors.array({ onlyFirstError: true })
-                    .map(({ path, msg }) => ({ path, msg }))
-            });
-        }
-
-        const { email, password } = req.body;
-
-        // Find the registered user
-        const [users] = await db.execute(
-            'SELECT * FROM users WHERE email = ?',
-            [email]
-        );
-
-        if (users.length === 0) {
-            return res.status(401).json({
-                success: false,
-                message: 'Invalid email or password'
-            });
-        }
-
-        const user = users[0];
-
-        // Compare passwords
-        const isMatch = await bcrypt.compare(
-            password,
-            user.password_hash
-        );
-
-        if (!isMatch) {
-            return res.status(401).json({
-                success: false,
-                message: 'Invalid email or password'
-            });
-        }
-
-        // Check account status
-        if (user.status !== 'active') {
-            return res.status(403).json({
-                success: false,
-                message: 'Your account has been suspended'
-            });
-        }
-
-        // Generate JWT
-        const token = jwt.sign(
-            {
-                user_id: user.user_id,
-                role: user.role
-            },
-            process.env.JWT_SECRET,
-            {
-                algorithm: 'HS256',
-                expiresIn: '1d'
-            }
-        );
-
-        // Store JWT in an HTTP-only cookie
-        res.cookie('token', token, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === 'production',
-            sameSite: 'strict',
-            maxAge: 24 * 60 * 60 * 1000,
-            path: '/'
-        });
-
-        return res.status(200).json({
-            success: true,
-            message: 'Login successful',
-            user: {
-                user_id: user.user_id,
-                full_name: user.full_name,
-                email: user.email,
-                role: user.role,
-                language: user.language
-            }
-        });
-
-    } catch (error) {
-        console.error('Login error:', error.code || error.name);
-
-        return res.status(500).json({
-            success: false,
-            message: 'Internal server error'
-        });
-    }
-};
-
-
-// Get currently authenticated user
-const getMe = (req, res) => {
-    return res.status(200).json({
-        success: true,
-        user: req.user
-    });
-};
-
-// Logout user
-const logout = (req, res) => {
-    res.clearCookie('token', {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        path: '/'
-    });
-
-    return res.status(200).json({
-        success: true,
-        message: 'Logout successful'
-    });
-};
-
-
-module.exports = { register, login, getMe, logout};
+exports.logout = async (req, res) => {
+  if (await update(req, res, 'session_version=session_version+1', []))
+    signedOut(res, 'Logout successful')
+}
